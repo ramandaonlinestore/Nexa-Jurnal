@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nexa Jurnal</title>
+    
+    <!-- Google Fonts: Poppins -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        /* === GLOBAL VARIABLES & RESET === */
+        :root {
+            --bg-dark: #12091c;
+            --bg-panel: #231236;
+            --bg-card: #341a50;
+            --primary: #8b5cf6;
+            --primary-hover: #7c3aed;
+            --accent: #d8b4fe;
+            --text-main: #ffffff;
+            --text-muted: #a78bfa;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+            color: var(--text-main);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden; /* Prevent body scroll, handle inside containers */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #app {
+            width: 100%;
+            height: 100%;
+            max-width: 480px; /* Mobile App constraint for desktop view */
+            background-color: var(--bg-dark);
+            position: relative;
+            overflow-y: auto;
+            overflow-x: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* === ANIMATIONS === */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .slide-up { animation: slideUp 0.4s ease-out forwards; }
+        .blinking { animation: blink 1.5s infinite; }
+
+        /* === UTILITIES === */
+        .hidden { display: none !important; }
+        .text-center { text-align: center; }
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+        .mb-2 { margin-bottom: 1rem; }
+        
+        /* === TYPOGRAPHY === */
+        h1, h2, h3 { font-weight: 600; }
+        p { font-size: 0.9rem; color: var(--text-muted); }
+
+        /* === BUTTONS & INPUTS === */
+        input, select {
+            width: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--primary);
+            color: var(--text-main);
+            padding: 12px 15px;
+            border-radius: 8px;
+            outline: none;
+            margin-bottom: 15px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        input:focus, select:focus {
+            box-shadow: 0 0 8px var(--primary);
+        }
+
+        button {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            transition: 0.2s;
+        }
+        button:hover { background: var(--primary-hover); }
+        button.danger { background: var(--danger); }
+        button.success { background: var(--success); }
+        button.outline { background: transparent; border: 1px solid var(--primary); }
+        
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            padding: 0;
+            background: var(--bg-card);
+            display: inline-flex;
+        }
+
+        /* === GLOBAL LOADER === */
+        #loader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(18, 9, 28, 0.9);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid var(--bg-panel);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 15px;
+        }
+
+        /* === CUSTOM ALERTS & POPUPS === */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(3px);
+        }
+        .modal-content {
+            background: var(--bg-panel);
+            width: 90%;
+            max-width: 400px;
+            border-radius: 15px;
+            padding: 20px;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            border: 1px solid var(--bg-card);
+        }
+        .close-modal-btn {
+            position: absolute;
+            top: -15px; right: -15px;
+            background: var(--danger);
+            width: 35px; height: 35px;
+            border-radius: 50%;
+            font-size: 1.2rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* === TOP BAR & NAVIGATION === */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: var(--bg-panel);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--bg-card);
+        }
+        .top-bar .nav-actions { display: flex; gap: 10px; }
+        .nav-btn {
+            background: var(--bg-card);
+            width: 35px; height: 35px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        /* === LAYOUT CONTAINERS === */
+        .page-container {
+            padding: 20px;
+            min-height: calc(100vh - 65px);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .auth-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .logo-area { text-align: center; margin-bottom: 30px; }
+        .logo-area i { font-size: 3rem; color: var(--primary); margin-bottom: 10px; }
+        
+        .toggle-auth {
+            text-align: center; margin-top: 15px; font-size: 0.85rem; color: var(--text-muted); cursor: pointer;
+        }
+        .toggle-auth span { color: var(--accent); font-weight: 600; }
+
+        /* OTP Specific */
+        .otp-inputs { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 20px; }
+        .otp-inputs input { text-align: center; font-size: 1.5rem; font-weight: bold; padding: 10px 0; }
+    </style>
+</head>
+<body>
+
+    <!-- App Container -->
+    <div id="app">
+        
+        <!-- Global Loader -->
+        <div id="loader" class="hidden">
+            <div class="spinner"></div>
+            <p id="loader-text">Menghubungkan ke server...</p>
+        </div>
+
+        <!-- System Alert Container (Custom UI instead of browser alert) -->
+        <div id="system-alert" class="modal-overlay hidden">
+            <div class="modal-content text-center slide-up">
+                <button class="close-modal-btn" onclick="closeAlert()"><i class="fas fa-times"></i></button>
+                <i id="alert-icon" class="fas fa-exclamation-circle fa-3x mb-2 text-warning"></i>
+                <h3 id="alert-title" class="mb-2">Pemberitahuan</h3>
+                <p id="alert-message" class="mb-2">Pesan di sini</p>
+                <button onclick="closeAlert()">Oke, Mengerti</button>
+            </div>
+        </div>
+
+        <!-- ========================= -->
+        <!-- PAGE: AUTHENTICATION      -->
+        <!-- ========================= -->
+        <div id="page-auth" class="page-container fade-in">
+            <div class="auth-wrapper">
+                <div class="logo-area">
+                    <i class="fas fa-chart-line"></i>
+                    <h2>Selamat Datang di</h2>
+                    <h1 style="color: var(--accent); font-size: 2rem;">Nexa Jurnal</h1>
+                    <p>Sistem Pencatatan Transaksi Profesional</p>
+                </div>
+
+                <!-- Login Form -->
+                <div id="form-login">
+                    <div style="position: relative;">
+                        <i class="fab fa-whatsapp" style="position: absolute; left: 15px; top: 15px; color: var(--text-muted);"></i>
+                        <input type="number" id="login-wa" placeholder="Nomor WhatsApp (Contoh: 08xxx)" style="padding-left: 45px;">
+                    </div>
+                    <button onclick="handleLogin()"><i class="fas fa-sign-in-alt"></i> Masuk Sekarang</button>
+                    <p class="toggle-auth" onclick="toggleAuthMode('register')">Belum punya akun? <span>Daftar Disini</span></p>
+                </div>
+
+                <!-- Register Form -->
+                <div id="form-register" class="hidden">
+                    <div style="position: relative;">
+                        <i class="fas fa-user" style="position: absolute; left: 15px; top: 15px; color: var(--text-muted);"></i>
+                        <input type="text" id="reg-name" placeholder="Nama Trader" style="padding-left: 45px;">
+                    </div>
+                    <div style="position: relative;">
+                        <i class="fab fa-whatsapp" style="position: absolute; left: 15px; top: 15px; color: var(--text-muted);"></i>
+                        <input type="number" id="reg-wa" placeholder="Nomor WhatsApp (Contoh: 08xxx)" style="padding-left: 45px;">
+                    </div>
+                    <button onclick="handleRegister()"><i class="fas fa-user-plus"></i> Daftar Akun Baru</button>
+                    <p class="toggle-auth" onclick="toggleAuthMode('login')">Sudah punya akun? <span>Masuk Disini</span></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================= -->
+        <!-- PAGE: OTP VERIFICATION    -->
+        <!-- ========================= -->
+        <div id="page-otp" class="page-container hidden fade-in">
+            <div class="auth-wrapper text-center">
+                <i class="fas fa-shield-alt fa-3x mb-2" style="color: var(--primary);"></i>
+                <h2>Verifikasi Keamanan</h2>
+                <p>Masukkan 6 digit kode OTP yang telah dikirim melalui draf WhatsApp Anda ke nomor <br><b id="display-wa-otp" style="color: var(--accent);"></b></p>
+                
+                <div class="otp-inputs mt-2">
+                    <input type="number" id="otp-input" placeholder="000000" maxlength="6" oninput="javascript: if (this.value.length > this.maxLength) this.value = this.value.slice(0, this.maxLength);">
+                </div>
+
+                <button onclick="verifyOTP()"><i class="fas fa-check-circle"></i> Verifikasi Kode</button>
+                
+                <div class="mt-2">
+                    <p>Sisa Waktu: <span id="otp-timer" style="color: var(--warning); font-weight: bold;">02:00</span></p>
+                    <button id="btn-resend-otp" class="outline mt-1 hidden" onclick="resendOTP()"><i class="fas fa-sync-alt"></i> Buat Ulang Kode</button>
+                </div>
+                
+                <button class="danger mt-2" onclick="changeWaNumber()"><i class="fas fa-edit"></i> Rubah Nomor WhatsApp</button>
+            </div>
+        </div>
+
+<!-- Akhir Segmen 1 -->
+        <style>
+            /* === CSS Khusus Dashboard & Menu === */
+            .dashboard-header {
+                padding: 15px 20px;
+                background: var(--bg-panel);
+                border-bottom: 1px solid var(--bg-card);
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .user-info h3 { color: var(--accent); font-size: 1.2rem; margin-bottom: 2px; }
+            .user-info p { font-size: 0.8rem; color: var(--text-muted); }
+            
+            .grid-menu {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 15px;
+                margin-bottom: 20px;
+            }
+            .menu-item {
+                background: var(--bg-card);
+                border-radius: 12px;
+                padding: 15px 10px;
+                text-align: center;
+                cursor: pointer;
+                border: 1px solid transparent;
+                transition: all 0.3s;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                aspect-ratio: 1 / 1; /* Membuatnya persegi kotak sempurna */
+            }
+            .menu-item:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: 0 4px 10px rgba(139, 92, 246, 0.3); }
+            .menu-item i { font-size: 2rem; color: var(--text-main); margin-bottom: 10px; }
+            .menu-item span { font-size: 0.75rem; font-weight: 500; }
+
+            /* === Running Entry UI === */
+            .running-container {
+                background: var(--bg-panel);
+                border-radius: 12px;
+                padding: 15px;
+                margin-bottom: 20px;
+                border: 1px solid var(--bg-card);
+            }
+            .running-list {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                max-height: 250px;
+                overflow-y: auto;
+            }
+            .running-item {
+                background: var(--bg-card);
+                border-left: 4px solid var(--warning);
+                padding: 12px;
+                border-radius: 8px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                cursor: pointer;
+                transition: 0.2s;
+            }
+            .running-item:hover { background: #3f225e; }
+            .running-badge {
+                background: rgba(245, 158, 11, 0.2);
+                color: var(--warning);
+                padding: 3px 8px;
+                border-radius: 4px;
+                font-size: 0.7rem;
+                font-weight: bold;
+            }
+            .running-details h4 { font-size: 1rem; margin-bottom: 2px; }
+            .running-details p { font-size: 0.7rem; }
+
+            /* === Banner Langganan === */
+            .subs-banner {
+                background: linear-gradient(135deg, var(--primary-hover), var(--bg-card));
+                border-radius: 10px;
+                padding: 15px;
+                margin-bottom: 20px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            }
+            .subs-text h4 { margin-bottom: 2px; font-size: 0.9rem; color: #fff;}
+            .subs-text p { font-size: 0.75rem; color: #e2e8f0; font-weight: bold; }
+            .btn-subs { background: #fff; color: var(--bg-dark); padding: 8px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; border: none; cursor: pointer; width: auto;}
+            
+            .copy-icon { cursor: pointer; color: var(--primary); margin-left: 10px; transition: 0.2s; }
+            .copy-icon:hover { color: var(--accent); }
+            
+            /* Custom Scrollbar untuk kotak pop up/list */
+            ::-webkit-scrollbar { width: 5px; }
+            ::-webkit-scrollbar-track { background: var(--bg-dark); }
+            ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+        </style>
+
+        <div id="main-topbar" class="top-bar hidden">
+            <button id="btn-back" class="nav-btn hidden" onclick="goBack()"><i class="fas fa-arrow-left"></i></button>
+            <span id="topbar-title" style="font-weight: 600; font-size: 1.1rem; flex: 1; text-align: center;">Dashboard</span>
+            <button class="nav-btn" onclick="confirmLogout()"><i class="fas fa-sign-out-alt text-danger"></i></button>
+        </div>
+
+        <div id="page-home" class="page-container hidden fade-in">
+            
+            <div class="user-info mb-2">
+                <h3>Halo, <span id="display-user-name">Trader</span></h3>
+                <p>Kelola jurnal tradingmu dengan disiplin.</p>
+            </div>
+
+            <div id="subs-warning" class="subs-banner">
+                <div class="subs-text">
+                    <h4><i class="fas fa-crown text-warning blinking"></i> Akses Premium</h4>
+                    <p id="subs-days-text">Sisa: Trial 3 Hari</p>
+                </div>
+                <button class="btn-subs" onclick="openModal('modal-subscription')">Perpanjang</button>
+            </div>
+
+            <div class="grid-menu">
+                <div class="menu-item" onclick="openModal('modal-add-position')">
+                    <i class="fas fa-plus-square"></i>
+                    <span>Tambah Posisi</span>
+                </div>
+                <div class="menu-item" onclick="goToPortofolio()">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Portofolio</span>
+                </div>
+                <div class="menu-item" onclick="showAdminInfo()">
+                    <i class="fas fa-bullhorn"></i>
+                    <span>Info Admin</span>
+                </div>
+            </div>
+
+            <div class="running-container">
+                <h3 class="mb-2" style="font-size: 1rem;"><i class="fas fa-bolt text-warning"></i> Monitoring Posisi</h3>
+                <div id="running-list" class="running-list">
+                    <p id="empty-running" class="text-center mt-2" style="font-size: 0.8rem;">Belum ada posisi yang berjalan.</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-subscription" class="modal-overlay hidden">
+            <div class="modal-content slide-up">
+                <button class="close-modal-btn" onclick="closeModal('modal-subscription')"><i class="fas fa-times"></i></button>
+                <h3 class="text-center mb-2"><i class="fas fa-crown text-warning"></i> Perpanjang Langganan</h3>
+                <p class="text-center mb-2" style="font-size:0.8rem;">Tarif flat: Rp 500 / hari</p>
+                
+                <label>Berapa hari Anda ingin berlangganan?</label>
+                <input type="number" id="input-subs-days" placeholder="Masukkan jumlah hari (Cth: 30)" oninput="calculateSubs()">
+                
+                <div class="text-center mb-2 mt-1">
+                    <p style="font-size: 0.8rem;">Total Pembayaran:</p>
+                    <h2 id="total-bayar-subs" style="color: var(--success); font-size: 1.8rem;">Rp 0</h2>
+                </div>
+                
+                <div style="background: var(--bg-dark); padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 15px; border: 1px dashed var(--primary);">
+                    <p style="font-size: 0.8rem; margin-bottom: 5px;">Transfer ke Rekening Bank Seabank:</p>
+                    <h3 style="letter-spacing: 2px;">901327598977 <i class="fas fa-copy copy-icon" onclick="copyRekening('901327598977')"></i></h3>
+                    <p style="font-size: 0.8rem; color: var(--accent); margin-top: 5px;">Atas Nama: <b>Tota Rahman</b></p>
+                </div>
+                
+                <button class="success" onclick="confirmSubscription()"><i class="fab fa-whatsapp"></i> Konfirmasi ke Admin</button>
+            </div>
+        </div>
+
+        <div id="modal-add-position" class="modal-overlay hidden">
+            <div class="modal-content slide-up" id="box-add-position">
+                <button class="close-modal-btn" onclick="closeModal('modal-add-position')"><i class="fas fa-times"></i></button>
+                
+                <button class="icon-btn" style="position: absolute; top: 15px; right: 20px; width: 30px; height: 30px; background: var(--bg-dark);" onclick="toggleManagePairs()">
+                    <i class="fas fa-cog" style="font-size: 0.9rem;"></i>
+                </button>
+                
+                <h3 class="mb-2"><i class="fas fa-plus-square text-primary"></i> Entry Baru</h3>
+                
+                <div id="form-entry-main">
+                    <label>Pilih Pair Asset:</label>
+                    <select id="select-pair">
+                        <option value="" disabled selected>-- Pilih Pair Tersimpan --</option>
+                        <option value="XAUUSD">XAUUSD</option>
+                    </select>
+
+                    <label>Tindakan (Action):</label>
+                    <select id="select-action">
+                        <option value="BUY">BUY</option>
+                        <option value="SELL">SELL</option>
+                    </select>
+
+                    <button class="mt-2" onclick="submitPosition()"><i class="fas fa-paper-plane"></i> Simpan Transaksi</button>
+                </div>
+
+                <div id="form-manage-pairs" class="hidden mt-2" style="border-top: 1px solid var(--bg-card); padding-top: 15px;">
+                    <p class="text-center mb-1" style="font-size: 0.8rem;">Pilih tindakan kelola Pair:</p>
+                    <div class="grid-menu" style="grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 10px;">
+                        <div class="menu-item" style="padding: 10px; aspect-ratio: auto;" onclick="showAddPairInput()">
+                            <i class="fas fa-plus text-success" style="font-size: 1.2rem; margin-bottom: 5px;"></i>
+                            <span style="font-size: 0.7rem;">Tambah</span>
+                        </div>
+                        <div class="menu-item" style="padding: 10px; aspect-ratio: auto;" onclick="showDeletePairList()">
+                            <i class="fas fa-trash text-danger" style="font-size: 1.2rem; margin-bottom: 5px;"></i>
+                            <span style="font-size: 0.7rem;">Hapus</span>
+                        </div>
+                    </div>
+
+                    <div id="div-add-pair" class="hidden">
+                        <input type="text" id="input-new-pair" placeholder="Masukkan Pair (cth: GBPUSD)" style="text-transform: uppercase;">
+                        <button class="success" onclick="saveNewPair()"><i class="fas fa-save"></i> Simpan</button>
+                    </div>
+
+                    <div id="div-delete-pair" class="hidden">
+                        <div id="pair-checkbox-list" style="max-height: 120px; overflow-y: auto; background: var(--bg-dark); padding: 10px; border-radius: 8px; margin-bottom: 10px;">
+                            </div>
+                        <button class="danger" onclick="deleteSelectedPairs()"><i class="fas fa-trash-alt"></i> Hapus yang diceklis</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-running-action" class="modal-overlay hidden">
+            <div class="modal-content slide-up">
+                <button class="close-modal-btn" onclick="closeModal('modal-running-action')"><i class="fas fa-times"></i></button>
+                <h3 class="text-center mb-2" id="action-pair-title">XAUUSD - BUY</h3>
+                <p class="text-center mb-2" style="font-size: 0.8rem;">Pilih hasil akhir untuk transaksi ini:</p>
+
+                <label>Jumlah Pips (Poin):</label>
+                <input type="number" id="input-pips" placeholder="Masukkan jumlah Pips (Angka)">
+
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+                    <button class="success" onclick="closeEntry('PROFIT')"><i class="fas fa-arrow-up"></i> Catat Profit</button>
+                    <button class="danger" onclick="closeEntry('LOSS')"><i class="fas fa-arrow-down"></i> Catat Loss</button>
+                    <button class="outline mt-1" onclick="cancelEntry()"><i class="fas fa-ban"></i> Batal (Hapus Entry)</button>
+                </div>
+            </div>
+        </div>
+
+        <style>
+            /* === CSS Khusus Portofolio === */
+            .stats-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+                margin-bottom: 20px;
+            }
+            .stat-card {
+                background: var(--bg-card);
+                border-radius: 12px;
+                padding: 15px;
+                text-align: center;
+                border: 1px solid transparent;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+                transition: 0.3s;
+            }
+            .stat-card:hover { border-color: var(--primary); }
+            .stat-card h4 { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 5px; font-weight: 500;}
+            .stat-card .value { font-size: 1.4rem; font-weight: bold; color: var(--text-main); }
+            .stat-card.profit .value { color: var(--success); }
+            .stat-card.loss .value { color: var(--danger); }
+            
+            .chart-wrapper {
+                background: var(--bg-card);
+                border-radius: 12px;
+                padding: 15px;
+                margin-bottom: 20px;
+                width: 100%;
+                aspect-ratio: 16 / 9; /* Sesuai permintaan rasio 16:9 */
+                position: relative;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+
+            .action-buttons {
+                display: flex;
+                gap: 10px;
+                margin-bottom: 20px;
+            }
+            
+            /* Hidden container khusus untuk merender PDF agar rapi (Background putih) */
+            #pdf-export-container {
+                position: absolute;
+                left: -9999px;
+                top: 0;
+                width: 800px;
+                background: #ffffff;
+                color: #000000;
+                padding: 40px;
+                font-family: Arial, sans-serif;
+            }
+        </style>
+
+        <div id="page-portofolio" class="page-container hidden fade-in">
+            <h2 class="text-center mb-2" style="color: var(--accent);"><i class="fas fa-book-open"></i> Portofolio <span id="porto-trader-name">Trader</span></h2>
+            
+            <div style="position: relative;">
+                <i class="fas fa-calendar-alt" style="position: absolute; left: 15px; top: 15px; color: var(--text-muted);"></i>
+                <select id="filter-time" style="padding-left: 45px;" onchange="updatePortofolioView()">
+                    <option value="hari">Hari Ini</option>
+                    <option value="minggu">Minggu Ini</option>
+                    <option value="bulan">Bulan Ini</option>
+                    <option value="tahun" selected>Tahun Ini</option>
+                </select>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h4><i class="fas fa-list-ol"></i> Jumlah Entry</h4>
+                    <div class="value" id="stat-entry">0</div>
+                </div>
+                <div class="stat-card">
+                    <h4><i class="fas fa-percentage"></i> Win Rate</h4>
+                    <div class="value" id="stat-winrate">0%</div>
+                </div>
+                <div class="stat-card profit">
+                    <h4><i class="fas fa-arrow-trend-up"></i> Profit (Pips)</h4>
+                    <div class="value" id="stat-profit">0</div>
+                </div>
+                <div class="stat-card loss">
+                    <h4><i class="fas fa-arrow-trend-down"></i> Loss (Pips)</h4>
+                    <div class="value" id="stat-loss">0</div>
+                </div>
+            </div>
+
+            <h3 class="mb-1" style="font-size: 1rem;"><i class="fas fa-chart-line text-primary"></i> Grafik Performa Pips</h3>
+            <div class="chart-wrapper">
+                <canvas id="lineChart"></canvas>
+            </div>
+
+            <div class="action-buttons">
+                <button class="outline" onclick="openModal('modal-share')"><i class="fas fa-share-alt"></i> Share</button>
+                <button class="success" onclick="generatePDF()"><i class="fas fa-file-pdf"></i> Export PDF</button>
+            </div>
+        </div>
+
+        <div id="modal-share" class="modal-overlay hidden">
+            <div class="modal-content slide-up">
+                <button class="close-modal-btn" onclick="closeModal('modal-share')"><i class="fas fa-times"></i></button>
+                
+                <div class="text-center mb-2">
+                    <h3 style="color: var(--primary);">Portofolio <span id="share-trader-name">Trader</span></h3>
+                    <p id="share-period-text" style="font-size: 0.8rem; background: var(--bg-card); display: inline-block; padding: 3px 10px; border-radius: 12px; margin-top: 5px;">Periode: Tahun Ini</p>
+                </div>
+                
+                <div style="width: 100%; aspect-ratio: 1/1; margin-bottom: 20px; display: flex; justify-content: center;">
+                    <canvas id="pieChart"></canvas>
+                </div>
+                
+                <div class="stats-grid" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+                     <div class="stat-card profit" style="padding: 10px;">
+                         <h4 style="font-size: 0.7rem;">Total Profit</h4>
+                         <div class="value" id="share-val-profit" style="font-size: 1.1rem;">0</div>
+                     </div>
+                     <div class="stat-card loss" style="padding: 10px;">
+                         <h4 style="font-size: 0.7rem;">Total Loss</h4>
+                         <div class="value" id="share-val-loss" style="font-size: 1.1rem;">0</div>
+                     </div>
+                </div>
+                
+                <div class="text-center">
+                    <button class="outline" style="padding: 8px; width: auto; display: inline-flex; font-size: 0.8rem;" onclick="closeModal('modal-share')">
+                        <i class="fas fa-arrow-left"></i> Kembali
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="pdf-export-container">
+            </div>
+
+<script>
+    // 1. INISIALISASI FIREBASE
+    const firebaseConfig = {
+      apiKey: "AIzaSyAdYfXsVx9gaeAdAuqnkn-ekH_H2M1MhQ8",
+      authDomain: "nexa-jurnal.firebaseapp.com",
+      databaseURL: "https://nexa-jurnal-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "nexa-jurnal",
+      storageBucket: "nexa-jurnal.firebasestorage.app",
+      messagingSenderId: "881336818211",
+      appId: "1:881336818211:web:53d15497a6b38a44006f96"
+    };
+
+    // Mencegah inisialisasi ulang jika script terpanggil 2x
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    const db = firebase.database();
+
+    // 2. VARIABEL GLOBAL
+    let currentUser = null; 
+    let generatedOTP = null; 
+    let otpInterval = null; 
+    let pageHistory = ['page-auth']; 
+
+    // 3. FUNGSI UTILITAS (Loader & System Alert)
+    function showLoader(text = "Menghubungkan ke server...") {
+        document.getElementById('loader-text').innerText = text;
+        document.getElementById('loader').classList.remove('hidden');
+    }
+    
+    function hideLoader() {
+        document.getElementById('loader').classList.add('hidden');
+    }
+
+    function showAlert(title, message, isError = false) {
+        document.getElementById('alert-title').innerText = title;
+        document.getElementById('alert-message').innerHTML = message;
+        
+        const icon = document.getElementById('alert-icon');
+        icon.className = isError ? 'fas fa-times-circle fa-3x mb-2 text-danger' : 'fas fa-check-circle fa-3x mb-2 text-success';
+        
+        document.getElementById('system-alert').classList.remove('hidden');
+    }
+
+    function closeAlert() {
+        document.getElementById('system-alert').classList.add('hidden');
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    // 4. FUNGSI NAVIGASI
+    function switchPage(pageId, title = "", saveHistory = true) {
+        // Sembunyikan semua page
+        document.querySelectorAll('.page-container').forEach(el => el.classList.add('hidden'));
+        document.getElementById(pageId).classList.remove('hidden');
+        
+        // Atur Topbar
+        const topbar = document.getElementById('main-topbar');
+        const btnBack = document.getElementById('btn-back');
+        const topbarTitle = document.getElementById('topbar-title');
+        
+        if (pageId === 'page-auth' || pageId === 'page-otp') {
+            topbar.classList.add('hidden');
+        } else {
+            topbar.classList.remove('hidden');
+            topbarTitle.innerText = title;
+        }
+
+        if (saveHistory && pageHistory[pageHistory.length - 1] !== pageId) {
+            pageHistory.push(pageId);
+        }
+
+        // Tampilkan/sembunyikan tombol kembali (kecuali di home)
+        if (pageId === 'page-home') {
+            btnBack.classList.add('hidden');
+            pageHistory = ['page-home']; // Reset history saat di home
+        } else {
+            btnBack.classList.remove('hidden');
+        }
+    }
+
+    function goBack() {
+        if (pageHistory.length > 1) {
+            pageHistory.pop(); // Hapus halaman saat ini
+            const prevPage = pageHistory[pageHistory.length - 1];
+            switchPage(prevPage, getPageTitle(prevPage), false);
+        }
+    }
+
+    function getPageTitle(pageId) {
+        if (pageId === 'page-home') return "Dashboard";
+        if (pageId === 'page-portofolio') return "Portofolio";
+        return "Nexa Jurnal";
+    }
+
+    // Konfirmasi Keluar (Log Out)
+    function confirmLogout() {
+        if(confirm("Apakah Anda yakin ingin keluar dari akun?")) {
+            localStorage.removeItem('loggedInUser');
+            currentUser = null;
+            switchPage('page-auth');
+        }
+    }
+
+    // 5. FORMAT NOMOR WA (08 ke 62)
+    function formatWA(wa) {
+        let formatted = wa.toString().replace(/\D/g, ''); // Hanya ambil angka
+        if (formatted.startsWith('08')) {
+            formatted = '628' + formatted.substring(2);
+        } else if (formatted.startsWith('8')) {
+            formatted = '62' + formatted;
+        }
+        return formatted;
+    }
+
+    // 6. LOGIKA AUTENTIKASI & OTP
+    function toggleAuthMode(mode) {
+        if (mode === 'register') {
+            document.getElementById('form-login').classList.add('hidden');
+            document.getElementById('form-register').classList.remove('hidden');
+        } else {
+            document.getElementById('form-register').classList.add('hidden');
+            document.getElementById('form-login').classList.remove('hidden');
+        }
+    }
+
+    function createOTP() {
+        // Generate 6 angka acak
+        return Math.floor(100000 + Math.random() * 900000).toString();
+    }
+
+    function sendOTPWhatsApp(wa, code, name) {
+        const text = `*Nexa Jurnal - Verifikasi Akun*\n\nHalo *${name}*,\nKode OTP Anda adalah: *${code}*\n\n_Jangan berikan kode ini kepada siapapun._\n\n- Admin Nexa Jurnal`;
+        const encodedText = encodeURIComponent(text);
+        window.open(`https://wa.me/${wa}?text=${encodedText}`, '_blank');
+    }
+
+    function startOTPTimer() {
+        // Jangan reset mundur jika user refresh web (simpan target di memory browser)
+        let expireTime = localStorage.getItem('otpExpire');
+        if (!expireTime || new Date().getTime() > parseInt(expireTime)) {
+            expireTime = new Date().getTime() + (2 * 60 * 1000); // 2 menit
+            localStorage.setItem('otpExpire', expireTime);
+        }
+
+        document.getElementById('btn-resend-otp').classList.add('hidden');
+        clearInterval(otpInterval);
+
+        otpInterval = setInterval(() => {
+            const now = new Date().getTime();
+            const distance = parseInt(expireTime) - now;
+
+            if (distance <= 0) {
+                clearInterval(otpInterval);
+                document.getElementById('otp-timer').innerText = "00:00";
+                document.getElementById('btn-resend-otp').classList.remove('hidden');
+                localStorage.removeItem('otpExpire');
+            } else {
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                document.getElementById('otp-timer').innerText = 
+                    (minutes < 10 ? "0" + minutes : minutes) + ":" + 
+                    (seconds < 10 ? "0" + seconds : seconds);
+            }
+        }, 1000);
+    }
+
+    async function handleLogin() {
+        const rawWa = document.getElementById('login-wa').value;
+        if (!rawWa) return showAlert("Gagal", "Nomor WhatsApp tidak boleh kosong!", true);
+        
+        const wa = formatWA(rawWa);
+        showLoader("Mengecek database...");
+        
+        try {
+            const snapshot = await db.ref('users/' + wa).once('value');
+            if (!snapshot.exists()) {
+                hideLoader();
+                return showAlert("Gagal", "Akun tidak ada. Silakan daftar akun baru.", true);
+            }
+            
+            const userData = snapshot.val();
+            prosesKirimOTP(wa, userData.name, "login");
+
+        } catch (error) {
+            hideLoader();
+            showAlert("Error", "Gagal terhubung ke server.", true);
+        }
+    }
+
+    async function handleRegister() {
+        const name = document.getElementById('reg-name').value;
+        const rawWa = document.getElementById('reg-wa').value;
+        
+        if (!name || !rawWa) return showAlert("Gagal", "Nama dan Nomor WhatsApp wajib diisi!", true);
+        
+        const wa = formatWA(rawWa);
+        showLoader("Mengecek ketersediaan...");
+        
+        try {
+            const snapshot = await db.ref('users/' + wa).once('value');
+            if (snapshot.exists()) {
+                hideLoader();
+                return showAlert("Gagal", "Nomor WhatsApp ini sudah terdaftar. Silakan lakukan Login.", true);
+            }
+            
+            prosesKirimOTP(wa, name, "register");
+            
+        } catch (error) {
+            hideLoader();
+            showAlert("Error", "Gagal terhubung ke server.", true);
+        }
+    }
+
+    function prosesKirimOTP(wa, name, actionType) {
+        generatedOTP = createOTP();
+        
+        localStorage.setItem('tempAuthData', JSON.stringify({ wa: wa, name: name, action: actionType }));
+        localStorage.setItem('tempOTP', generatedOTP);
+        
+        hideLoader();
+        sendOTPWhatsApp(wa, generatedOTP, name);
+        
+        document.getElementById('display-wa-otp').innerText = wa;
+        document.getElementById('otp-input').value = '';
+        switchPage('page-otp');
+        startOTPTimer();
+    }
+
+    function resendOTP() {
+        const tempData = JSON.parse(localStorage.getItem('tempAuthData'));
+        if (tempData) {
+            localStorage.removeItem('otpExpire'); // Reset waktu
+            prosesKirimOTP(tempData.wa, tempData.name, tempData.action);
+        }
+    }
+
+    function changeWaNumber() {
+        localStorage.removeItem('tempAuthData');
+        localStorage.removeItem('tempOTP');
+        localStorage.removeItem('otpExpire');
+        clearInterval(otpInterval);
+        switchPage('page-auth');
+    }
+
+    async function verifyOTP() {
+        const inputOTP = document.getElementById('otp-input').value;
+        const storedOTP = localStorage.getItem('tempOTP');
+        const tempData = JSON.parse(localStorage.getItem('tempAuthData'));
+        
+        if (!inputOTP || inputOTP.length < 6) return showAlert("Peringatan", "Masukkan 6 digit kode OTP", true);
+        if (inputOTP !== storedOTP) return showAlert("Gagal", "Kode OTP salah!", true);
+        
+        showLoader("Memverifikasi & Menyimpan...");
+        
+        try {
+            if (tempData.action === 'register') {
+                const now = new Date().getTime();
+                const trialEnd = now + (3 * 24 * 60 * 60 * 1000); // 3 Hari Trial
+                
+                const newUser = { name: tempData.name, wa: tempData.wa, joinedAt: now, subscriptionEnd: trialEnd };
+                await db.ref('users/' + tempData.wa).set(newUser);
+                currentUser = newUser;
+            } else {
+                const snapshot = await db.ref('users/' + tempData.wa).once('value');
+                currentUser = snapshot.val();
+            }
+            
+            // Sukses!
+            localStorage.setItem('loggedInUser', tempData.wa);
+            bersihkanDataOTP();
+            hideLoader();
+            
+            // Panggil inisialisasi Dashboard (Akan dibuat di Segmen 5)
+            if(typeof initDashboard === "function") {
+                initDashboard();
+            } else {
+                showAlert("Berhasil", "Login sukses! Namun Dashboard belum diinisialisasi (Tunggu Segmen 5).");
+            }
+            
+        } catch (error) {
+            hideLoader();
+            showAlert("Error", "Terjadi kesalahan server.", true);
+        }
+    }
+
+    function bersihkanDataOTP() {
+        localStorage.removeItem('tempAuthData');
+        localStorage.removeItem('tempOTP');
+        localStorage.removeItem('otpExpire');
+        clearInterval(otpInterval);
+    }
+
+    // Pengecekan Sesi Login saat memuat ulang web
+    window.onload = async function() {
+        const loggedInWa = localStorage.getItem('loggedInUser');
+        if (loggedInWa) {
+            showLoader("Memuat profil...");
+            try {
+                const snapshot = await db.ref('users/' + loggedInWa).once('value');
+                if (snapshot.exists()) {
+                    currentUser = snapshot.val();
+                    hideLoader();
+                    if(typeof initDashboard === "function") initDashboard();
+                } else {
+                    localStorage.removeItem('loggedInUser');
+                    hideLoader();
+                    switchPage('page-auth');
+                }
+            } catch (error) {
+                hideLoader();
+                switchPage('page-auth');
+            }
+        } else {
+            switchPage('page-auth');
+        }
+    }
+</script>
+<script>
+    // === Variabel State Aplikasi ===
+    let selectedEntryId = null;
+    let selectedEntryData = null;
+    let lineChartInstance = null;
+    let pieChartInstance = null;
+    let allPortfolioData = [];
+
+    // === 1. INISIALISASI DASHBOARD & LANGGANAN ===
+    function initDashboard() {
+        document.getElementById('display-user-name').innerText = currentUser.name;
+        document.getElementById('porto-trader-name').innerText = currentUser.name;
+        document.getElementById('share-trader-name').innerText = currentUser.name;
+        
+        switchPage('page-home', 'Dashboard');
+        checkSubscription();
+        listenAdminMessages();
+        listenPairs();
+        listenRunningEntries();
+        listenPortfolio();
+    }
+
+    function checkSubscription() {
+        const now = new Date().getTime();
+        const subEnd = currentUser.subscriptionEnd || 0;
+        const diffDays = Math.ceil((subEnd - now) / (1000 * 60 * 60 * 24));
+        
+        const subsBanner = document.getElementById('subs-warning');
+        const subsText = document.getElementById('subs-days-text');
+        
+        if (diffDays <= 0) {
+            subsText.innerText = "Berakhir! Akses Dikunci.";
+            subsBanner.style.background = "linear-gradient(135deg, var(--danger), var(--bg-card))";
+            // Kunci fitur jika habis
+            window.isLocked = true;
+        } else {
+            window.isLocked = false;
+            if (diffDays <= 5) {
+                subsText.innerText = `Sisa Langganan: ${diffDays} Hari (Segera Perpanjang)`;
+                subsBanner.style.background = "linear-gradient(135deg, var(--warning), var(--bg-dark))";
+            } else {
+                subsText.innerText = `Sisa Langganan: ${diffDays} Hari`;
+            }
+        }
+    }
+
+    function isAppLocked() {
+        if (window.isLocked) {
+            showAlert("Akses Terkunci", "Masa langganan Anda telah habis. Silakan perpanjang untuk menggunakan fitur ini.", true);
+            openModal('modal-subscription');
+            return true;
+        }
+        return false;
+    }
+
+    // === 2. FITUR LANGGANAN & PEMBAYARAN ===
+    function calculateSubs() {
+        const days = document.getElementById('input-subs-days').value;
+        const total = (days ? parseInt(days) : 0) * 500;
+        document.getElementById('total-bayar-subs').innerText = `Rp ${total.toLocaleString('id-ID')}`;
+    }
+
+    function copyRekening(text) {
+        navigator.clipboard.writeText(text).then(() => {
+            showAlert("Berhasil", "Nomor Rekening berhasil disalin!");
+        });
+    }
+
+    function confirmSubscription() {
+        const days = document.getElementById('input-subs-days').value;
+        if(!days || days <= 0) return showAlert("Peringatan", "Masukkan jumlah hari langganan yang valid", true);
+        
+        const total = parseInt(days) * 500;
+        const text = `*Konfirmasi Pembayaran Nexa Jurnal*\n\nHalo Admin,\nSaya *${currentUser.name}* (${currentUser.wa})\nIngin memperpanjang langganan selama *${days} Hari*.\n\nTotal Bayar: *Rp ${total.toLocaleString('id-ID')}*\n\nBerikut saya lampirkan bukti transfernya:`;
+        window.open(`https://wa.me/6281234567890?text=${encodeURIComponent(text)}`, '_blank'); // Ganti dengan nomor admin jika perlu
+        closeModal('modal-subscription');
+    }
+
+    function showAdminInfo() {
+        showAlert("Info Admin", "Aplikasi Nexa Jurnal by Nexa Trader.\nKelola risiko Anda dengan bijak.");
+    }
+
+    function listenAdminMessages() {
+        db.ref('admin_messages').on('child_added', (snapshot) => {
+            const msg = snapshot.val();
+            // Tampilkan popup jika pesan belum pernah dibaca (bisa dikembangkan simpan ID di localstorage)
+            showAlert("Pengumuman Admin", msg.text);
+        });
+    }
+
+    // === 3. KELOLA PAIR (ASSET) ===
+    function toggleManagePairs() {
+        const main = document.getElementById('form-entry-main');
+        const manage = document.getElementById('form-manage-pairs');
+        if (manage.classList.contains('hidden')) {
+            main.classList.add('hidden');
+            manage.classList.remove('hidden');
+        } else {
+            main.classList.remove('hidden');
+            manage.classList.add('hidden');
+        }
+    }
+
+    function showAddPairInput() {
+        document.getElementById('div-add-pair').classList.remove('hidden');
+        document.getElementById('div-delete-pair').classList.add('hidden');
+    }
+
+    function showDeletePairList() {
+        document.getElementById('div-add-pair').classList.add('hidden');
+        document.getElementById('div-delete-pair').classList.remove('hidden');
+    }
+
+    async function saveNewPair() {
+        const input = document.getElementById('input-new-pair');
+        const pair = input.value.toUpperCase().trim();
+        if(!pair) return;
+        
+        showLoader("Menyimpan...");
+        await db.ref(`users/${currentUser.wa}/pairs/${pair}`).set(true);
+        input.value = '';
+        hideLoader();
+        showAlert("Sukses", `Pair ${pair} berhasil ditambahkan.`);
+    }
+
+    function listenPairs() {
+        db.ref(`users/${currentUser.wa}/pairs`).on('value', (snapshot) => {
+            const pairs = snapshot.val() || { "XAUUSD": true }; // Default XAUUSD
+            
+            const select = document.getElementById('select-pair');
+            const checkboxList = document.getElementById('pair-checkbox-list');
+            
+            select.innerHTML = '<option value="" disabled selected>-- Pilih Pair Tersimpan --</option>';
+            checkboxList.innerHTML = '';
+            
+            Object.keys(pairs).forEach(pair => {
+                select.innerHTML += `<option value="${pair}">${pair}</option>`;
+                checkboxList.innerHTML += `
+                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 5px;">
+                        <input type="checkbox" class="delete-pair-cb" value="${pair}" style="width: auto; margin: 0;">
+                        <span style="font-size: 0.85rem;">${pair}</span>
+                    </div>`;
+            });
+        });
+    }
+
+    async function deleteSelectedPairs() {
+        const cbs = document.querySelectorAll('.delete-pair-cb:checked');
+        if(cbs.length === 0) return;
+        
+        showLoader("Menghapus...");
+        const updates = {};
+        cbs.forEach(cb => { updates[cb.value] = null; });
+        
+        await db.ref(`users/${currentUser.wa}/pairs`).update(updates);
+        hideLoader();
+        showAlert("Sukses", "Pair terpilih berhasil dihapus.");
+    }
+
+    // === 4. TRANSAKSI (ENTRY BERJALAN) ===
+    async function submitPosition() {
+        if(isAppLocked()) return;
+
+        const pair = document.getElementById('select-pair').value;
+        const action = document.getElementById('select-action').value;
+        
+        if(!pair || !action) return showAlert("Peringatan", "Pilih Pair dan Tindakan terlebih dahulu!", true);
+        
+        showLoader("Mencatat Transaksi...");
+        const entryId = 'entry_' + new Date().getTime();
+        const data = {
+            id: entryId,
+            pair: pair,
+            action: action,
+            timestamp: new Date().getTime(),
+            status: 'RUNNING'
+        };
+        
+        await db.ref(`users/${currentUser.wa}/running_entries/${entryId}`).set(data);
+        hideLoader();
+        closeModal('modal-add-position');
+        showAlert("Sukses", "Transaction Baru sukses di catat.");
+        
+        // Reset form to main view
+        document.getElementById('form-entry-main').classList.remove('hidden');
+        document.getElementById('form-manage-pairs').classList.add('hidden');
+    }
+
+    function listenRunningEntries() {
+        db.ref(`users/${currentUser.wa}/running_entries`).on('value', (snapshot) => {
+            const list = document.getElementById('running-list');
+            const entries = snapshot.val();
+            
+            list.innerHTML = '';
+            if(!entries) {
+                list.innerHTML = '<p id="empty-running" class="text-center mt-2" style="font-size: 0.8rem;">Belum ada posisi yang berjalan.</p>';
+                return;
+            }
+            
+            Object.values(entries).forEach(entry => {
+                const actionColor = entry.action === 'BUY' ? 'var(--success)' : 'var(--danger)';
+                const html = `
+                    <div class="running-item" onclick="openRunningAction('${entry.id}', '${entry.pair}', '${entry.action}')">
+                        <div class="running-details">
+                            <h4 style="color: ${actionColor};">${entry.action} <span style="color: var(--text-main); font-weight: 500; font-size: 0.9rem;">${entry.pair}</span></h4>
+                            <p>${new Date(entry.timestamp).toLocaleString('id-ID')}</p>
+                        </div>
+                        <div class="running-badge blinking">Running</div>
+                    </div>
+                `;
+                list.innerHTML += html;
+            });
+        });
+    }
+
+    function openRunningAction(id, pair, action) {
+        selectedEntryId = id;
+        document.getElementById('action-pair-title').innerText = `${pair} - ${action}`;
+        document.getElementById('input-pips').value = '';
+        openModal('modal-running-action');
+    }
+
+    async function closeEntry(resultType) {
+        const pips = document.getElementById('input-pips').value;
+        if(!pips || pips <= 0) return showAlert("Peringatan", "Masukkan jumlah pips yang valid!", true);
+        
+        showLoader("Menyelesaikan Transaksi...");
+        
+        try {
+            // Pindahkan data dari running ke portfolio
+            const snapshot = await db.ref(`users/${currentUser.wa}/running_entries/${selectedEntryId}`).once('value');
+            const entryData = snapshot.val();
+            
+            if(entryData) {
+                entryData.status = resultType; // PROFIT or LOSS
+                entryData.pips = parseInt(pips);
+                entryData.closeTimestamp = new Date().getTime();
+                
+                await db.ref(`users/${currentUser.wa}/portfolio/${selectedEntryId}`).set(entryData);
+                await db.ref(`users/${currentUser.wa}/running_entries/${selectedEntryId}`).remove();
+                
+                hideLoader();
+                closeModal('modal-running-action');
+                showAlert("Berhasil", "Transaksi Sukses di Akhiri. Silahkan cek Performa di menu portofolio");
+            }
+        } catch(e) {
+            hideLoader();
+            showAlert("Error", "Gagal memproses transaksi.", true);
+        }
+    }
+
+    async function cancelEntry() {
+        if(!confirm("Anda yakin ingin membatalkan dan menghapus entry ini?")) return;
+        showLoader("Menghapus...");
+        await db.ref(`users/${currentUser.wa}/running_entries/${selectedEntryId}`).remove();
+        hideLoader();
+        closeModal('modal-running-action');
+        showAlert("Dihapus", "Entry berhasil dibatalkan.");
+    }
+
+    // === 5. PORTOFOLIO & CHART ===
+    function listenPortfolio() {
+        db.ref(`users/${currentUser.wa}/portfolio`).on('value', (snapshot) => {
+            const data = snapshot.val();
+            allPortfolioData = data ? Object.values(data) : [];
+            if(pageHistory[pageHistory.length-1] === 'page-portofolio') {
+                updatePortofolioView();
+            }
+        });
+    }
+
+    function goToPortofolio() {
+        if(isAppLocked()) return;
+        switchPage('page-portofolio', 'Portofolio');
+        updatePortofolioView();
+    }
+
+    function filterDataByTime(filterValue) {
+        const now = new Date();
+        return allPortfolioData.filter(item => {
+            const itemDate = new Date(item.closeTimestamp);
+            if(filterValue === 'hari') return itemDate.toDateString() === now.toDateString();
+            if(filterValue === 'minggu') {
+                const diff = (now - itemDate) / (1000 * 60 * 60 * 24);
+                return diff <= 7;
+            }
+            if(filterValue === 'bulan') return itemDate.getMonth() === now.getMonth() && itemDate.getFullYear() === now.getFullYear();
+            if(filterValue === 'tahun') return itemDate.getFullYear() === now.getFullYear();
+            return true;
+        });
+    }
+
+    function updatePortofolioView() {
+        const filterVal = document.getElementById('filter-time').value;
+        const filteredData = filterDataByTime(filterVal);
+        
+        let totalEntry = filteredData.length;
+        let totalProfit = 0;
+        let totalLoss = 0;
+        let profitCount = 0;
+
+        const chartLabels = [];
+        const chartData = [];
+
+        filteredData.forEach((item, index) => {
+            chartLabels.push(`Trx ${index + 1}`);
+            if(item.status === 'PROFIT') {
+                totalProfit += item.pips;
+                profitCount++;
+                chartData.push(item.pips);
+            } else {
+                totalLoss += item.pips;
+                chartData.push(-item.pips); // Negatif untuk loss di chart garis
+            }
+        });
+
+        const winRate = totalEntry === 0 ? 0 : Math.round((profitCount / totalEntry) * 100);
+
+        document.getElementById('stat-entry').innerText = totalEntry;
+        document.getElementById('stat-winrate').innerText = `${winRate}%`;
+        document.getElementById('stat-profit').innerText = totalProfit;
+        document.getElementById('stat-loss').innerText = totalLoss;
+
+        document.getElementById('share-val-profit').innerText = totalProfit;
+        document.getElementById('share-val-loss').innerText = totalLoss;
+        
+        const filterText = document.getElementById('filter-time').options[document.getElementById('filter-time').selectedIndex].text;
+        document.getElementById('share-period-text').innerText = `Periode: ${filterText}`;
+
+        // Render Line Chart
+        renderLineChart(chartLabels, chartData, totalProfit, totalLoss);
+        // Render Pie Chart (Untuk Modal Share)
+        renderPieChart(totalProfit, totalLoss);
+    }
+
+    function renderLineChart(labels, data, totalProfit, totalLoss) {
+        const ctx = document.getElementById('lineChart').getContext('2d');
+        if (lineChartInstance) lineChartInstance.destroy();
+
+        let lineColor = '#f59e0b'; // Kuning (Sama)
+        if (totalProfit > totalLoss) lineColor = '#10b981'; // Hijau
+        if (totalLoss > totalProfit) lineColor = '#ef4444'; // Merah
+
+        lineChartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels.length ? labels : ['Belum ada data'],
+                datasets: [{
+                    label: 'Pips',
+                    data: data.length ? data : [0],
+                    borderColor: lineColor,
+                    backgroundColor: lineColor + '33', // transparansi
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { color: '#a78bfa' }, grid: { color: '#341a50' } },
+                    y: { ticks: { color: '#a78bfa' }, grid: { color: '#341a50' } }
+                }
+            }
+        });
+    }
+
+    function renderPieChart(profit, loss) {
+        const ctx = document.getElementById('pieChart').getContext('2d');
+        if (pieChartInstance) pieChartInstance.destroy();
+
+        pieChartInstance = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['Profit (Pips)', 'Loss (Pips)'],
+                datasets: [{
+                    data: [profit, loss],
+                    backgroundColor: ['#10b981', '#ef4444'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { 
+                    legend: { position: 'bottom', labels: { color: '#ffffff' } } 
+                }
+            }
+        });
+    }
+
+    // === 6. EXPORT PDF (html2pdf) ===
+    function generatePDF() {
+        showLoader("Menyiapkan PDF...");
+        const filterVal = document.getElementById('filter-time').value;
+        const filteredData = filterDataByTime(filterVal);
+        const filterText = document.getElementById('filter-time').options[document.getElementById('filter-time').selectedIndex].text;
+        
+        let htmlContent = `
+            <div style="text-align: center; margin-bottom: 30px;">
+                <h1 style="color: #4c1d95;">Nexa Jurnal - Portofolio</h1>
+                <h2>Trader: ${currentUser.name}</h2>
+                <p style="color: #666;">Periode: ${filterText}</p>
+            </div>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
+                <thead>
+                    <tr style="background-color: #f3f4f6;">
+                        <th style="padding: 10px; border: 1px solid #d1d5db;">Waktu Penutupan</th>
+                        <th style="padding: 10px; border: 1px solid #d1d5db;">Pair</th>
+                        <th style="padding: 10px; border: 1px solid #d1d5db;">Aksi</th>
+                        <th style="padding: 10px; border: 1px solid #d1d5db;">Hasil</th>
+                        <th style="padding: 10px; border: 1px solid #d1d5db;">Pips</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        if(filteredData.length === 0) {
+            htmlContent += `<tr><td colspan="5" style="text-align: center; padding: 15px; border: 1px solid #d1d5db;">Tidak ada data transaksi pada periode ini.</td></tr>`;
+        } else {
+            filteredData.forEach(item => {
+                const color = item.status === 'PROFIT' ? 'green' : 'red';
+                htmlContent += `
+                    <tr>
+                        <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${new Date(item.closeTimestamp).toLocaleString('id-ID')}</td>
+                        <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${item.pair}</td>
+                        <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${item.action}</td>
+                        <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center; color: ${color}; font-weight: bold;">${item.status}</td>
+                        <td style="padding: 8px; border: 1px solid #d1d5db; text-align: center;">${item.pips}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        htmlContent += `
+                </tbody>
+            </table>
+            <div style="text-align: right; margin-top: 20px;">
+                <p><strong>Total Profit:</strong> <span style="color: green;">${document.getElementById('stat-profit').innerText} Pips</span></p>
+                <p><strong>Total Loss:</strong> <span style="color: red;">${document.getElementById('stat-loss').innerText} Pips</span></p>
+                <p><strong>Win Rate:</strong> ${document.getElementById('stat-winrate').innerText}</p>
+            </div>
+            <p style="text-align: center; margin-top: 40px; font-size: 12px; color: #999;">Digenerate otomatis oleh Nexa Jurnal App</p>
+        `;
+
+        const container = document.getElementById('pdf-export-container');
+        container.innerHTML = htmlContent;
+
+        const opt = {
+            margin:       10,
+            filename:     `Portofolio_${currentUser.name}_${filterText}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2 },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(container).save().then(() => {
+            hideLoader();
+            showAlert("Berhasil", "File PDF berhasil diunduh!");
+        });
+    }
+</script>
+<style>
+    /* 1. PERBAIKAN TATA LETAK LAYAR (MENCEGAH TERPOTONG) */
+    body {
+        height: 100vh;
+        height: 100dvh; /* Fitur CSS modern agar pas dengan layar mobile */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    #app {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+    .page-container {
+        flex: 1;
+        overflow-y: auto;
+        padding-bottom: 80px !important; /* Memberikan ruang ekstra di bawah agar tombol tidak tertutup navigasi HP */
+    }
+    .top-bar {
+        flex-shrink: 0;
+        padding: 12px 20px;
+    }
+    #topbar-title {
+        font-size: 1rem !important; /* Menyesuaikan agar judul panjang tidak turun baris */
+    }
+</style>
+
+<script>
+    // 2. MODIFIKASI MODAL LANGGANAN (TAMBAH UPLOAD FOTO)
+    document.addEventListener("DOMContentLoaded", () => {
+        const subsModalContent = document.querySelector('#modal-subscription .modal-content');
+        const waButton = subsModalContent.querySelector('button.success');
+        
+        // Ganti tombol WhatsApp dengan Input File dan Tombol Submit Panel Admin
+        if (waButton) {
+            waButton.outerHTML = `
+                <div style="text-align: left; margin-bottom: 15px; background: var(--bg-dark); padding: 10px; border-radius: 8px;">
+                    <label style="font-size: 0.8rem; display:block; margin-bottom: 5px;"><i class="fas fa-camera"></i> Upload Bukti Transfer:</label>
+                    <input type="file" id="input-bukti-bayar" accept="image/*" style="padding: 5px; font-size: 0.8rem; margin-bottom: 0; border: none;">
+                </div>
+                <button class="success" onclick="submitSubscriptionToPanel()"><i class="fas fa-paper-plane"></i> Kirim ke Panel Admin</button>
+            `;
+        }
+    });
+
+    // Fungsi untuk kompresi foto agar database Firebase tidak jebol
+    function compressImage(file, callback) {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = event => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const maxWidth = 500; // Maksimal lebar foto
+                const scaleSize = maxWidth / img.width;
+                canvas.width = maxWidth;
+                canvas.height = img.height * scaleSize;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                callback(canvas.toDataURL('image/jpeg', 0.6)); // Kualitas 60%
+            }
+        }
+    }
+
+    // Fungsi Submit Langganan ke Firebase Panel Admin
+    window.submitSubscriptionToPanel = async function() {
+        const days = document.getElementById('input-subs-days').value;
+        if(!days || days <= 0) return showAlert("Peringatan", "Masukkan jumlah hari langganan yang valid", true);
+        
+        const fileInput = document.getElementById('input-bukti-bayar');
+        if(!fileInput.files || fileInput.files.length === 0) return showAlert("Peringatan", "Harap upload foto bukti transfer!", true);
+
+        showLoader("Mengirim data ke Admin...");
+        const file = fileInput.files[0];
+        
+        compressImage(file, async (base64Img) => {
+            const reqId = 'req_' + new Date().getTime();
+            const payload = {
+                id: reqId,
+                wa: currentUser.wa,
+                name: currentUser.name,
+                requestDays: parseInt(days),
+                totalPay: parseInt(days) * 500,
+                proofImage: base64Img,
+                timestamp: new Date().getTime(),
+                status: 'PENDING'
+            };
+
+            try {
+                await db.ref(`admin_panel/subscription_requests/${reqId}`).set(payload);
+                hideLoader();
+                closeModal('modal-subscription');
+                showAlert("Berhasil", "Permintaan telah dikirim. Menunggu konfirmasi Admin.");
+            } catch (err) {
+                hideLoader();
+                showAlert("Error", "Gagal mengirim permintaan.", true);
+            }
+        });
+    }
+
+    // 3. PERBAIKAN TOTAL EXPORT PDF (RApi & Profesional)
+    window.generatePDF = function() {
+        showLoader("Menyiapkan PDF Laporan...");
+        const filterVal = document.getElementById('filter-time').value;
+        const filteredData = filterDataByTime(filterVal);
+        const filterText = document.getElementById('filter-time').options[document.getElementById('filter-time').selectedIndex].text;
+        
+        const totalProfit = document.getElementById('stat-profit').innerText;
+        const totalLoss = document.getElementById('stat-loss').innerText;
+        const winRate = document.getElementById('stat-winrate').innerText;
+
+        // Desain HTML khusus untuk PDF agar seperti laporan keuangan asli
+        let htmlContent = `
+            <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; padding: 20px; background: #fff;">
+                <div style="text-align: center; border-bottom: 2px solid #4c1d95; padding-bottom: 10px; margin-bottom: 20px;">
+                    <h1 style="color: #4c1d95; margin: 0; font-size: 22px;">NEXA JURNAL - LAPORAN TRANSAKSI</h1>
+                    <p style="margin: 5px 0 0 0; font-size: 14px;"><strong>Trader:</strong> ${currentUser.name} &nbsp;|&nbsp; <strong>Periode:</strong> ${filterText}</p>
+                </div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 20px;">
+                    <thead>
+                        <tr style="background-color: #4c1d95; color: #fff;">
+                            <th style="padding: 10px; border: 1px solid #ddd;">No</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Waktu Penutupan</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Pair</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Aksi</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Hasil</th>
+                            <th style="padding: 10px; border: 1px solid #ddd;">Pips</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        if(filteredData.length === 0) {
+            htmlContent += `<tr><td colspan="6" style="text-align: center; padding: 15px; border: 1px solid #ddd;">Tidak ada data transaksi pada periode ini.</td></tr>`;
+        } else {
+            filteredData.forEach((item, index) => {
+                const color = item.status === 'PROFIT' ? '#10b981' : '#ef4444';
+                htmlContent += `
+                    <tr>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${index + 1}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${new Date(item.closeTimestamp).toLocaleString('id-ID')}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center; font-weight: bold;">${item.pair}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${item.action}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: ${color}; font-weight: bold;">${item.status}</td>
+                        <td style="padding: 8px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${item.pips}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        htmlContent += `
+                    </tbody>
+                    <tfoot>
+                        <tr style="background-color: #f3f4f6; font-size: 13px;">
+                            <td colspan="5" style="padding: 10px; border: 1px solid #ddd; text-align: right; font-weight: bold;">Total Profit:</td>
+                            <td style="padding: 10px; border: 1px solid #ddd; text-align: right; font-weight: bold; color: #10b981;">${totalProfit} Pips</td>
+                        </tr>
+                        <tr style="background-color: #f3f4f6; font-size: 13px;">
+                            <td colspan="5" style="padding: 10px; border: 1px solid #ddd; text-align: right; font-weight: bold;">Total Loss:</td>
+                            <td style="padding: 10px; border: 1px solid #ddd; text-align: right; font-weight: bold; color: #ef4444;">${totalLoss} Pips</td>
+                        </tr>
+                        <tr style="background-color: #f3f4f6; font-size: 13px;">
+                            <td colspan="5" style="padding: 10px; border: 1px solid #ddd; text-align: right; font-weight: bold;">Win Rate:</td>
+                            <td style="padding: 10px; border: 1px solid #ddd; text-align: right; font-weight: bold;">${winRate}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <p style="text-align: right; font-size: 10px; color: #999;">Dicetak otomatis pada: ${new Date().toLocaleString('id-ID')}</p>
+            </div>
+        `;
+
+        // Menggunakan container dinamis agar tidak terpengaruh CSS gelap bawaan aplikasi
+        const element = document.createElement('div');
+        element.innerHTML = htmlContent;
+
+        const opt = {
+            margin:       10,
+            filename:     `Laporan_Portofolio_${currentUser.name}_${filterText}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        html2pdf().set(opt).from(element).save().then(() => {
+            hideLoader();
+            showAlert("Berhasil", "File PDF Laporan Keuangan berhasil diunduh!");
+        }).catch(err => {
+            hideLoader();
+            showAlert("Error", "Terjadi kesalahan saat memproses PDF.", true);
+        });
+    };
+</script>
+<style>
+    /* Memaksa pop-up alert dan loader selalu berada di lapisan paling depan (kebal tertimpa) */
+    #system-alert {
+        z-index: 999999 !important; 
+    }
+    #loader {
+        z-index: 999998 !important;
+    }
+    /* Memastikan modal lain (seperti form langganan) berada 1 tingkat di bawah alert */
+    .modal-overlay {
+        z-index: 99990 !important; 
+    }
+</style>
+
+<script>
+    // Menimpa (Override) fungsi kirim langganan agar sinkron dengan database Panel Admin
+    window.submitSubscriptionToPanel = async function() {
+        const daysInput = document.getElementById('input-subs-days').value;
+        const days = parseInt(daysInput);
+        
+        // Pengecekan Error Input
+        if(!days || days <= 0) {
+            return showAlert("Peringatan", "Masukkan jumlah hari langganan yang valid (minimal 1 hari).", true);
+        }
+        
+        const fileInput = document.getElementById('input-bukti-bayar');
+        if(!fileInput.files || fileInput.files.length === 0) {
+            return showAlert("Peringatan", "Harap upload foto bukti transfer terlebih dahulu!", true);
+        }
+
+        showLoader("Mengirim data ke Admin...");
+        const file = fileInput.files[0];
+        
+        // Memanggil fungsi kompresi gambar agar database Firebase tidak penuh
+        compressImage(file, async (base64Img) => {
+            const reqId = 'req_' + new Date().getTime();
+            
+            // FORMAT DATA YANG TEPAT (Cocok 100% dengan kebutuhan Panel Admin)
+            const payload = {
+                id: reqId,
+                wa: currentUser.wa,
+                name: currentUser.name,
+                days: days,               // Panel Admin membaca req.days
+                totalPay: days * 500,     // Total bayar otomatis
+                image: base64Img          // Panel Admin membaca req.image
+            };
+
+            try {
+                // MENGIRIM KE PATH YANG BENAR (admin_panel/subs_requests)
+                await db.ref(`admin_panel/subs_requests/${reqId}`).set(payload);
+                hideLoader();
+                closeModal('modal-subscription');
+                
+                // Alert akan muncul paling depan berkat CSS z-index yang baru
+                showAlert("Berhasil", "Permintaan langganan Anda berhasil dikirim! Silakan tunggu konfirmasi Admin.", false);
+            } catch (err) {
+                hideLoader();
+                showAlert("Error", "Gagal mengirim permintaan. Periksa koneksi internet Anda.", true);
+            }
+        });
+    };
+</script>
+
+
+</body>
+</html>
